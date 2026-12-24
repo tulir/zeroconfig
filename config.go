@@ -109,9 +109,13 @@ type Config struct {
 
 // Outputs used for the stdout and stderr writer types.
 var (
-	Stdout io.Writer = os.Stdout
-	Stderr io.Writer = os.Stderr
+	Stdout io.Writer = writeNopCloser{os.Stdout}
+	Stderr io.Writer = writeNopCloser{os.Stderr}
 )
+
+type writeNopCloser struct {
+	io.Writer
+}
 
 func compileUnsupported(wc *WriterConfig) (io.Writer, error) {
 	return nil, fmt.Errorf("writer type %q not supported on this OS", wc.Type)
