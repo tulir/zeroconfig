@@ -41,3 +41,11 @@ func (mlw minMaxLevelWriter) WriteLevel(l zerolog.Level, p []byte) (n int, err e
 	}
 	return len(p), nil
 }
+
+func (mlw minMaxLevelWriter) Close() error {
+	closer, ok := mlw.LevelWriter.(io.Closer)
+	if ok {
+		return closer.Close()
+	}
+	return nil
+}
