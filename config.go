@@ -196,15 +196,22 @@ func (wc *WriterConfig) Compile() (io.Writer, error) {
 
 // Compile creates a zerolog.Logger instance out of the configuration in this struct.
 func (c *Config) Compile() (*zerolog.Logger, error) {
+	log, _, err := c.ClosableCompile()
+	return log, err
+}
+
+func noopClose() error { return nil }
+
+func (c *Config) ClosableCompile() (*zerolog.Logger, func() error, error) {
 	if len(c.Writers) == 0 || (c.MinLevel != nil && *c.MinLevel == zerolog.Disabled) {
 		log := zerolog.Nop()
-		return &log, nil
+		return &log, noopClose, nil
 	}
 	writers := make([]io.Writer, len(c.Writers))
 	for i, wc := range c.Writers {
 		writer, err := wc.Compile()
 		if err != nil {
-			return nil, fmt.Errorf("failed to parse config for writer #%d: %w", i+1, err)
+			return nil, noopClose, fmt.Errorf("failed to parse config for writer #%d: %w", i+1, err)
 		}
 		writers[i] = writer
 	}
@@ -237,5 +244,9 @@ func (c *Config) Compile() (*zerolog.Logger, error) {
 	if c.MinLevel != nil {
 		log = log.Level(*c.MinLevel)
 	}
-	return &log, nil
+	closeFunc := noopClose
+	if closer, ok := realWriter.(io.Closer); ok {
+		closeFunc = closer.Close
+	}
+	return &log, closeFunc, nil
 }
